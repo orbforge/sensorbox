@@ -301,7 +301,11 @@ sections:
       uci set wireless.sta0.network='wwan'
       uci set wireless.sta0.ssid='{{{wifi_ssid}}}'
       uci set wireless.sta0.encryption='{{{wifi_encryption}}}'
+      # The selector blanks the password when Security is Open
+      # (encryption='none'), so an open network gets no key at all.
+      {{#wifi_password}}
       uci set wireless.sta0.key='{{{wifi_password}}}'
+      {{/wifi_password}}
       uci set wireless.sta0.ifname='wlan0'
 
       uci set network.wwan=interface

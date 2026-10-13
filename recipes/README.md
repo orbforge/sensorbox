@@ -121,8 +121,8 @@ Every `defaults` block (top-level and in `sections`, both in `_common.yaml` and 
 | `install_to_emmc` | Whether the user checked the "Install to eMMC on first boot" form checkbox. `_common.yaml` gates the installer section on `when: install_to_emmc` so it only appears in the script when true. | always (boolean) |
 | `install_sd_device`, `install_emmc_device`, `install_size_from_partition`, `install_status_led` | Mirror of the recipe's `install` block fields. Used inside `_common.yaml`'s installer script to parameterize the dd source/target, size calculation, and LED. Empty strings when the recipe has no `install` block. | always (strings) |
 | `wifi_ssid`       | Wi-Fi SSID form input                            | only if `capabilities.wifi` |
-| `wifi_password`   | Wi-Fi password form input                        | only if `capabilities.wifi` |
-| `wifi_encryption` | Wi-Fi encryption form selector (`psk2` default)  | only if `capabilities.wifi` |
+| `wifi_password`   | Wi-Fi password form input; empty string when Security is Open | only if `capabilities.wifi` |
+| `wifi_encryption` | Wi-Fi encryption form selector: `psk2` (default), `sae`, `sae-mixed`, or `none` (open network) | only if `capabilities.wifi` |
 | `wifi_band`       | Wi-Fi band selector (`auto` / `2g` / `5g` / `6g`) | only if `capabilities.wifi` |
 
 **Use triple braces** for all variables: `{{{orb_token}}}`, not `{{orb_token}}`. Mustache by default HTML-escapes `{{ }}` variables, which corrupts shell scripts (e.g. `&` becomes `&amp;`). Triple braces produce raw output. There is no correct use of double braces in a recipe template.
