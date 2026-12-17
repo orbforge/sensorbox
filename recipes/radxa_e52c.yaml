@@ -1,0 +1,92 @@
+id: radxa_e52c
+title: "Radxa E52C"
+description: "Orb probe with two 2.5GbE ports bridged as a single LAN client; plug either port into the user's network. Optional USB Wi-Fi adapter."
+vendor_url: "https://docs.radxa.com/en/e/e52c"
+install_notes: |
+  1. Flash the downloaded image to a **microSD card** using [balenaEtcher](https://etcher.balena.io/) or `dd`.
+  2. Insert the microSD card into the E52C and connect power (no ethernet yet).
+  3. If **Install to eMMC** is enabled: watch the green **status LED** — it blinks slowly while writing to eMMC. When all LEDs pulse together, power off, remove the microSD card, and re-insert power. The device now boots from eMMC.
+  4. If running from **microSD only**: wait for the status LED to settle, then the device is ready.
+  5. Plug either ethernet port into your network. Both ports are bridged; either one works.
+
+target: rockchip/armv8
+profile: radxa_e52c
+arch: aarch64_generic
+# Bump only after re-verifying on real hardware (see radxa_e20c.yaml). 25.12.5
+# was confirmed on a real E52C on 2026-10-13: booted from microSD with a
+# persistent f2fs overlay (not the tmpfs fallback), the A8000 joined Wi-Fi,
+# and the installer copied to eMMC, which then booted on its own. Units ship
+# with iStoreOS on the eMMC; its boot loader still hands off to the microSD
+# card when one is inserted, so no eMMC erase is needed first.
+version: "25.12.5"
+
+# Rootfs partition size in MiB. The ImageBuilder default (104) cannot hold the
+# optional Docker/Tailscale package set and leaves almost no persistent
+# overlay; the E52C boots from microSD or its onboard eMMC. Same reasoning and
+# value as the Radxa E20C recipe (see the comment there).
+rootfs_size_mb: 2048
+
+# Wi-Fi is an optional USB adapter. With the default "none" the Wi-Fi form
+# fields stay hidden and the image is the ethernet-only probe.
+capabilities:
+  wifi: true
+
+options:
+  wifi_module:
+    label: "Wi-Fi Adapter (USB)"
+    hint: "Plug the adapter into the USB 3.0 Type-A port; the USB-C port is for power and debug."
+    default: none
+    choices:
+      none:
+        label: "None (ethernet only)"
+      netgear_a8000:
+        # MediaTek MT7921AU, USB ID 0846:9060. Same package set as the E20C:
+        # the profile ships no Wi-Fi userspace, so this brings the supplicant
+        # plus the iw and wpa_cli that _common.yaml's Wi-Fi section calls.
+        label: "Netgear A8000 (Wi-Fi 6E)"
+        packages:
+          - kmod-mt7921u
+          - wpad-mbedtls
+          - wpa-cli
+          - iw
+
+# Same storage layout as the E20C: the DTS aliases mmc0 = &sdhci (eMMC) and
+# mmc1 = &sdmmc (microSD). The installer still checks that the eMMC exists
+# before touching it.
+install:
+  hint: "Uncheck for microSD-only operation (useful for validation runs or temporary deployments)."
+  sd_device: /dev/mmcblk1
+  emmc_device: /dev/mmcblk0
+  size_from_partition: mmcblk1p2
+  # The DTS names the gpio status LED by function + color (no label), and
+  # OpenWrt's patch 132 makes it the boot/running LED.
+  status_led: "green:status"
+
+packages:
+  - orb
+
+repositories:
+  orb: "https://pkgs.orb.net/stable/openwrt-apk/aarch64_generic/packages.adb"
+
+repository_keys:
+  - orb-apk-ec.pub
+
+defaults: |
+  # Bridge both 2.5GbE ports as a single DHCP client. Unlike the E20C, OpenWrt
+  # renames the E52C's two RTL8125 NICs to `lan` and `wan` by PCIe path
+  # (board.d/02_network), so the bridge ports use those names, not eth0/eth1.
+  uci set network.lan.device='br-lan'
+  uci set network.lan.proto='dhcp'
+  uci -q delete network.lan.ipaddr
+  uci -q delete network.lan.netmask
+  uci set network.@device[0]=device
+  uci set network.@device[0].name='br-lan'
+  uci set network.@device[0].type='bridge'
+  uci set network.@device[0].ports='lan wan'
+  uci commit network
+
+  # No WAN: this is a probe, not a router. The front-panel LAN/WAN LEDs keep
+  # their stock netdev triggers on the `lan` and `wan` ports.
+  uci -q delete network.wan
+  uci -q delete network.wan6
+  uci commit network
