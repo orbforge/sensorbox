@@ -1,0 +1,80 @@
+id: friendlyarm_nanopi-r76s
+title: "NanoPi R76S"
+description: "Compact Orb probe with two 2.5GbE ports bridged as a single LAN client and an M.2 SDIO slot for optional Wi-Fi."
+vendor_url: "https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R76S"
+
+target: rockchip/armv8
+profile: friendlyarm_nanopi-r76s
+arch: aarch64_generic
+version: "25.12.5"
+
+# Rootfs partition size in MiB. The ImageBuilder default (104) cannot hold the
+# optional Docker/Tailscale package set and leaves almost no persistent
+# overlay. Same reasoning and value as the Radxa E20C recipe (see the comment
+# there).
+rootfs_size_mb: 2048
+
+capabilities:
+  wifi: true
+
+options:
+  wifi_module:
+    label: "Wi-Fi Module (M.2 slot)"
+    hint: "The R76S's M.2 slot is SDIO only. PCIe modules such as the Intel BE200 do not work in it."
+    default: none
+    choices:
+      none:
+        label: "None installed (ethernet only)"
+      realtek_rtl8822cs:
+        # The profile already ships kmod-rtw88-8822cs and
+        # wpad-basic-mbedtls. Swap in the full wpad for 802.11k/v roaming,
+        # and add the wpa_cli that _common.yaml's Wi-Fi section calls.
+        label: "Realtek RTL8822CS (Wi-Fi 5)"
+        packages:
+          - -wpad-basic-mbedtls
+          - wpad-mbedtls
+          - wpa-cli
+          - iw
+
+packages:
+  - orb
+
+repositories:
+  orb: "https://pkgs.orb.net/stable/openwrt-apk/aarch64_generic/packages.adb"
+
+repository_keys:
+  - orb-apk-ec.pub
+
+# Device nodes follow the mmc aliases in the kernel's rk3576-nanopi-r76s.dts:
+# mmc0 = eMMC, mmc1 = microSD (same as the E20C, reverse of the R5C).
+install:
+  hint: "Not all R76S models have eMMC. If yours doesn't, uncheck this and run from SD. Uncheck for SD-only operation (useful for validation runs or temporary deployments)."
+  sd_device: /dev/mmcblk1
+  emmc_device: /dev/mmcblk0
+  size_from_partition: mmcblk1p2
+  # The red SYS LED.
+  status_led: "red:power"
+
+install_notes: |
+  1. Flash the downloaded image to a **microSD card** using [balenaEtcher](https://etcher.balena.io/) or `dd`.
+  2. Insert the card into the NanoPi R76S and connect a 5V USB-C power supply (no ethernet yet). If it doesn't start, press the **Power button**.
+  3. If **Install to eMMC** is enabled: watch the red **SYS LED** — it pulses slowly while writing to eMMC. When all LEDs pulse, power off, remove the microSD card, and reconnect power. The device now boots from eMMC.
+  4. If running from **SD only**: wait for the SYS LED to settle, then the device is ready.
+  5. Plug either ethernet port into your network. Both ports are bridged; either one works.
+
+defaults: |
+  # Bridge both ethernet ports as a single DHCP client.
+  uci set network.lan.device='br-lan'
+  uci set network.lan.proto='dhcp'
+  uci -q delete network.lan.ipaddr
+  uci -q delete network.lan.netmask
+  uci set network.@device[0]=device
+  uci set network.@device[0].name='br-lan'
+  uci set network.@device[0].type='bridge'
+  uci set network.@device[0].ports='eth0 eth1'
+  uci commit network
+
+  # No WAN: this is a probe, not a router.
+  uci -q delete network.wan
+  uci -q delete network.wan6
+  uci commit network
