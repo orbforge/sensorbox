@@ -56,8 +56,8 @@ services:
       # `rootfs_size_mb`). Validation happens here in the server AND again in
       # the worker's Settings, so both services carry the same value.
       MAX_CUSTOM_ROOTFS_SIZE_MB: "4096"
-      # Loads branches.yaml into ASU at interpreter start; see
-      # asu-shim/sitecustomize.py for what it patches and why.
+      # Patches ASU at interpreter start (custom branches, 25.12 build fix);
+      # see asu-shim/sitecustomize.py for what it patches and why.
       PYTHONPATH: /opt/asu-shim
     volumes:
       - ${PUBLIC_PATH}/store:${PUBLIC_PATH}/store:ro
@@ -80,8 +80,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       MAX_DEFAULTS_LENGTH: "65536"
       MAX_CUSTOM_ROOTFS_SIZE_MB: "4096"
-      # Loads branches.yaml into ASU at interpreter start; see
-      # asu-shim/sitecustomize.py for what it patches and why.
+      # Patches ASU at interpreter start (custom branches, 25.12 build fix);
+      # see asu-shim/sitecustomize.py for what it patches and why.
       PYTHONPATH: /opt/asu-shim
     volumes:
       - ${PUBLIC_PATH}:${PUBLIC_PATH}:rw
